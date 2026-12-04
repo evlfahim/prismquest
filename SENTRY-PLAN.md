@@ -28,7 +28,7 @@ TypeScript + Vite + Canvas 2D, zero runtime dependencies, no paid services; core
 Core logic (beam simulation, floor generation, upgrades, scoring) lives in src/engine/ as a pure TypeScript module with no DOM/canvas imports; the browser shell is a thin Canvas 2D renderer + input layer. To wrap as a plugin: expose engine.createGame(seed), engine.step(input), engine.renderState() via a small adapter (e.g., a Web Component or a Node/WASM-style API), and let the host provide the canvas/input.
 
 ## Steps
-- [ ] 1. Scaffold project: npm create vite@latest prismquest -- --template vanilla-ts; add vitest; npm install; run npm run dev and npm test to verify
+- [x] 1. Scaffold project: npm create vite@latest prismquest -- --template vanilla-ts; add vitest; npm install; run npm run dev and npm test to verify
 - [ ] 2. Implement pure engine core: beam ray-marching with prism refraction (split/bend/rotate), target crystals, scoring, combos; write unit tests for refraction and combo logic
 - [ ] 3. Implement floor generator: seeded grid with prisms, targets, floor rules; unit test determinism for a fixed seed
 - [ ] 4. Implement roguelike loop: floor progression, upgrade draft (1 of 3 cards), boss floor every 3rd floor, run stats; unit test draft and boss trigger
