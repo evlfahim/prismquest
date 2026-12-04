@@ -29,7 +29,7 @@ Core logic (beam simulation, floor generation, upgrades, scoring) lives in src/e
 
 ## Steps
 - [x] 1. Scaffold project: npm create vite@latest prismquest -- --template vanilla-ts; add vitest; npm install; run npm run dev and npm test to verify
-- [ ] 2. Implement pure engine core: beam ray-marching with prism refraction (split/bend/rotate), target crystals, scoring, combos; write unit tests for refraction and combo logic
+- [x] 2. Implement pure engine core: beam ray-marching with prism refraction (split/bend/rotate), target crystals, scoring, combos; write unit tests for refraction and combo logic
 - [ ] 3. Implement floor generator: seeded grid with prisms, targets, floor rules; unit test determinism for a fixed seed
 - [ ] 4. Implement roguelike loop: floor progression, upgrade draft (1 of 3 cards), boss floor every 3rd floor, run stats; unit test draft and boss trigger
 - [ ] 5. Implement rewind, merge-light, and light-trail mechanics in engine; unit test each
