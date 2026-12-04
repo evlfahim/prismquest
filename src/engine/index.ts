@@ -296,3 +296,86 @@ export function generateFloor(seed: number, floorNumber: number): GeneratedFloor
     seed,
   };
 }
+
+// ---------- Roguelike loop: upgrades, boss floors, run stats ----------
+
+export interface RunStats {
+  floor: number;
+  score: number;
+  crystals: number;
+  combo: number;
+  longestCombo: number;
+  beamWidth: number;
+  splits: number;
+  comboWindow: number; // seconds of combo persistence (abstract)
+  rewinds: number;
+  merges: number;
+  prismCount: number;
+  upgrades: string[];
+}
+
+export function createRunStats(_seed: number): RunStats {
+  return {
+    floor: 1, score: 0, crystals: 0, combo: 0, longestCombo: 0,
+    beamWidth: 1, splits: 1, comboWindow: 1, rewinds: 1, merges: 1,
+    prismCount: 1, upgrades: [],
+  };
+}
+
+export interface UpgradeCard {
+  id: string;
+  name: string;
+  nameZh: string;
+  description: string;
+  descriptionZh: string;
+  apply: (s: RunStats) => RunStats;
+}
+
+export const UPGRADE_POOL: UpgradeCard[] = [
+  { id: 'beam-width', name: 'Wide Beam', nameZh: '宽光束', description: '+1 beam width.', descriptionZh: '光束宽度+1。',
+    apply: s => ({ ...s, beamWidth: s.beamWidth + 1 }) },
+  { id: 'split-count', name: 'Splitter', nameZh: '分裂器', description: '+1 split beam.', descriptionZh: '分裂光束+1。',
+    apply: s => ({ ...s, splits: s.splits + 1 }) },
+  { id: 'combo-window', name: 'Resonance', nameZh: '共鸣', description: '+1 combo window.', descriptionZh: '连击窗口+1。',
+    apply: s => ({ ...s, comboWindow: s.comboWindow + 1 }) },
+  { id: 'rewind', name: 'Rewind', nameZh: '回溯', description: '+1 rewind.', descriptionZh: '回溯+1。',
+    apply: s => ({ ...s, rewinds: s.rewinds + 1 }) },
+  { id: 'merge', name: 'Merge Light', nameZh: '合光', description: '+1 merge.', descriptionZh: '合光+1。',
+    apply: s => ({ ...s, merges: s.merges + 1 }) },
+  { id: 'prism-count', name: 'Prism Bloom', nameZh: '棱镜绽放', description: '+1 prism on next floor.', descriptionZh: '下一层棱镜+1。',
+    apply: s => ({ ...s, prismCount: s.prismCount + 1 }) },
+];
+
+/** Deterministic draft of `count` distinct cards for a floor. */
+export function draftUpgrades(seed: number, floor: number, count = 3): UpgradeCard[] {
+  const rng = mulberry32((seed * 31337 + floor * 1013) >>> 0);
+  const pool = [...UPGRADE_POOL];
+  const out: UpgradeCard[] = [];
+  while (out.length < count && pool.length > 0) {
+    const i = Math.floor(rng() * pool.length);
+    out.push(pool.splice(i, 1)[0]);
+  }
+  return out;
+}
+
+/** Apply a chosen upgrade card to run stats. */
+export function applyUpgrade(stats: RunStats, card: UpgradeCard): RunStats {
+  const next = card.apply(stats);
+  next.upgrades = [...stats.upgrades, card.id];
+  return next;
+}
+
+/** Boss floors every 3rd floor. */
+export function isBossFloor(floor: number): boolean {
+  return floor > 0 && floor % 3 === 0;
+}
+
+/** Advance to the next floor: reset combo, keep score/crystals/upgrades. */
+export function advanceFloor(stats: RunStats): RunStats {
+  return { ...stats, floor: stats.floor + 1, combo: 0 };
+}
+
+/** Record a combo update and keep longestCombo in sync. */
+export function recordCombo(stats: RunStats, combo: number): RunStats {
+  return { ...stats, combo, longestCombo: Math.max(stats.longestCombo, combo) };
+}

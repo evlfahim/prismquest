@@ -141,3 +141,44 @@ describe('floor generator', () => {
     for (const r of g.rules) expect(FLOOR_RULES[r.id]).toBeDefined();
   });
 });
+
+import { createRunStats, draftUpgrades, applyUpgrade, isBossFloor, advanceFloor, recordCombo, UPGRADE_POOL } from './index';
+
+describe('roguelike loop', () => {
+  it('draft is deterministic and distinct', () => {
+    const a = draftUpgrades(7, 2, 3);
+    const b = draftUpgrades(7, 2, 3);
+    expect(a.map(c => c.id)).toEqual(b.map(c => c.id));
+    expect(new Set(a.map(c => c.id)).size).toBe(a.length);
+    expect(a.length).toBe(3);
+  });
+
+  it('applyUpgrade mutates stats and records upgrade id', () => {
+    const s = createRunStats(1);
+    const card = UPGRADE_POOL.find(c => c.id === 'beam-width')!;
+    const s2 = applyUpgrade(s, card);
+    expect(s2.beamWidth).toBe(s.beamWidth + 1);
+    expect(s2.upgrades).toContain('beam-width');
+  });
+
+  it('boss floor triggers every 3rd floor', () => {
+    expect(isBossFloor(1)).toBe(false);
+    expect(isBossFloor(3)).toBe(true);
+    expect(isBossFloor(6)).toBe(true);
+    expect(isBossFloor(5)).toBe(false);
+  });
+
+  it('advanceFloor increments floor and resets combo', () => {
+    const s = { ...createRunStats(1), combo: 5 };
+    const s2 = advanceFloor(s);
+    expect(s2.floor).toBe(2);
+    expect(s2.combo).toBe(0);
+  });
+
+  it('recordCombo tracks longest combo', () => {
+    const s = createRunStats(1);
+    const s2 = recordCombo(s, 4);
+    const s3 = recordCombo(s2, 2);
+    expect(s3.longestCombo).toBe(4);
+  });
+});
