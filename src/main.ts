@@ -6,6 +6,7 @@ import {
   type BeamColor, type Trail, type RunStats, type SimResult, type UpgradeCard, type RewindState,
 } from './engine';
 import { drawGame, type HudState } from './renderer';
+import { loadSave, saveSave, recordRun, startRun, ACHIEVEMENTS, type PersistedData } from './persistence';
 
 const CELL = 48;
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -15,6 +16,7 @@ app.innerHTML = `
     <div class="hint" id="hint"></div>
     <div class="draft" id="draft" hidden></div>
     <div class="overlay" id="overlay" hidden></div>
+    <div class="toast" id="toast" hidden></div>
   </div>`;
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -22,6 +24,7 @@ const ctx = canvas.getContext('2d')!;
 const hintEl = document.getElementById('hint')!;
 const draftEl = document.getElementById('draft')!;
 const overlayEl = document.getElementById('overlay')!;
+const toastEl = document.getElementById('toast')!;
 
 const seed = (Math.random() * 1e9) >>> 0;
 let stats: RunStats = createRunStats(seed);
@@ -41,6 +44,9 @@ let burst = false;
 let rewindState: RewindState = createRewind(stats.rewinds);
 let mergesLeft = stats.merges;
 let draft: UpgradeCard[] | null = null;
+let save: PersistedData = loadSave(typeof localStorage !== 'undefined' ? localStorage : null);
+let lastRecordedCrystals = 0;
+let toastTimer: number | undefined;
 let lastTime = performance.now();
 
 const T = {
@@ -59,6 +65,29 @@ const T = {
 };
 
 function t(key: keyof typeof T.en): string { return T[lang][key]; }
+
+function showToast(msg: string) {
+  toastEl.textContent = msg;
+  toastEl.hidden = false;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { toastEl.hidden = true; }, 3500);
+}
+
+function persist(deltaCrystals: number, floorOverride?: number) {
+  const { data, newAchievements } = recordRun(save, {
+    floor: floorOverride ?? stats.floor,
+    crystals: Math.max(0, deltaCrystals),
+    longestCombo: stats.longestCombo,
+  });
+  save = data;
+  saveSave(typeof localStorage !== 'undefined' ? localStorage : null, save);
+  lastRecordedCrystals = stats.crystals;
+  for (const id of newAchievements) {
+    const a = ACHIEVEMENTS.find(x => x.id === id);
+    if (a) showToast(`🏆 ${lang === 'zh' ? a.nameZh : a.name} — ${lang === 'zh' ? a.descriptionZh : a.description}`);
+  }
+  updateHint();
+}
 
 function resize() {
   const w = gen.floor.width * CELL;
@@ -99,7 +128,8 @@ function fire() {
   energy = Math.max(0, energy - cost);
   burst = false;
   if (gen.floor.targets.every(tg => !tg.alive)) {
-    // floor cleared → draft
+    // floor cleared → persist + draft
+    persist(stats.crystals - lastRecordedCrystals, stats.floor + 1);
     stats = advanceFloor(stats);
     game = createGame(seed);
     game.score = stats.score; game.crystals = stats.crystals;
@@ -183,6 +213,10 @@ function toggleMute() { muted = !muted; }
 
 function jumpToFloor(n: number) {
   // restart run at floor n (1/2/3)
+  persist(stats.crystals - lastRecordedCrystals);
+  lastRecordedCrystals = 0;
+  save = startRun(save);
+  saveSave(typeof localStorage !== 'undefined' ? localStorage : null, save);
   stats = createRunStats(seed);
   stats.floor = n;
   game = createGame(seed);
@@ -197,8 +231,13 @@ function jumpToFloor(n: number) {
 
 function updateHint() {
   const boss = isBossFloor(stats.floor) ? ` · ${t('boss')}` : '';
-  hintEl.textContent = `${t('hint')}${boss} ${muted ? t('muted') : t('unmuted')}`;
+  const best = ` · ${lang === 'zh' ? '最佳' : 'Best'}: ${save.bestFloor} · 🏆 ${save.achievements.length}/${ACHIEVEMENTS.length}`;
+  hintEl.textContent = `${t('hint')}${boss}${best} ${muted ? t('muted') : t('unmuted')}`;
 }
+
+window.addEventListener('beforeunload', () => {
+  persist(stats.crystals - lastRecordedCrystals);
+});
 
 canvas.addEventListener('pointermove', e => aimAt(e.clientX, e.clientY));
 canvas.addEventListener('pointerdown', e => { aimAt(e.clientX, e.clientY); fire(); });

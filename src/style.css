@@ -16,3 +16,4 @@ canvas { background: #0b0e1a; border-radius: 10px; box-shadow: 0 0 40px rgba(80,
 .card .card-desc { font-size: 0.75rem; color: #b9c2e0; }
 .draft-hint { font-size: 0.75rem; color: #8a93b0; }
 .overlay { position: fixed; inset: 0; display: grid; place-content: center; background: rgba(5,8,18,0.55); font-size: 3rem; font-weight: 800; letter-spacing: 0.2em; color: #ffd94d; pointer-events: none; }
+.toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: #1a2040; border: 1px solid #ffd94d; color: #ffd94d; padding: 8px 16px; border-radius: 10px; font-weight: 700; z-index: 20; box-shadow: 0 4px 24px rgba(0,0,0,.5); }

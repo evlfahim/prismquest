@@ -35,7 +35,7 @@ Core logic (beam simulation, floor generation, upgrades, scoring) lives in src/e
 - [x] 5. Implement rewind, merge-light, and light-trail mechanics in engine; unit test each
 - [x] 6. Build Canvas 2D renderer: beam with glow, prisms, targets, HUD (floor, score, combo, energy), floor-rule banner; verify in browser
 - [x] 7. Add input layer: mouse/touch aim, keyboard (Q/E color, 1/2/3 jump, SHIFT burst, F merge, R rewind, P pause, M mute, L language); verify in browser
-- [ ] 8. Add localStorage persistence: run stats, achievements, best floor; verify across reload
+- [x] 8. Add localStorage persistence: run stats, achievements, best floor; verify across reload
 - [ ] 9. Add EN/中文 toggle and pause/mute; verify both languages render
 - [ ] 10. Add boss-floor scene: rotating dark arcs with glowing weak point; verify beam-hit-weak-point clears boss
 - [ ] 11. Polish: screen shake, slow-motion on boss hit, particle bursts on crystal break; verify feel in browser
