@@ -202,3 +202,97 @@ export function applySim(state: GameState, result: SimResult, floor: Floor): Gam
   }
   return next;
 }
+
+// ---------- Floor generation ----------
+
+export type FloorRuleId = 'fast' | 'hidden' | 'rotate';
+
+export interface FloorRule {
+  id: FloorRuleId;
+  name: string;
+  nameZh: string;
+  description: string;
+  descriptionZh: string;
+}
+
+export const FLOOR_RULES: Record<FloorRuleId, FloorRule> = {
+  fast: { id: 'fast', name: 'Rapid Flow', nameZh: '急流', description: 'Beam travels faster.', descriptionZh: '光束速度提升。' },
+  hidden: { id: 'hidden', name: 'Dark Field', nameZh: '暗场', description: 'Targets are hidden until hit.', descriptionZh: '目标在被击中前隐藏。' },
+  rotate: { id: 'rotate', name: 'Color Wheel', nameZh: '色轮', description: 'Prisms rotate over time.', descriptionZh: '棱镜随时间旋转。' },
+};
+
+export interface GeneratedFloor {
+  floor: Floor;
+  rules: FloorRule[];
+  floorNumber: number;
+  seed: number;
+}
+
+/** Deterministic PRNG (mulberry32). */
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function pick<T>(rng: () => number, arr: readonly T[]): T {
+  return arr[Math.floor(rng() * arr.length)];
+}
+
+const PRISM_TYPES: PrismType[] = ['bend-left', 'bend-right', 'rotate', 'split'];
+
+/** Generate a deterministic floor for (seed, floorNumber). */
+export function generateFloor(seed: number, floorNumber: number): GeneratedFloor {
+  const rng = mulberry32((seed * 1000003 + floorNumber * 7919) >>> 0);
+  const width = 12, height = 9;
+  const source = { x: 0, y: 1 + Math.floor(rng() * (height - 2)) };
+
+  // floor rules: none before floor 6; from 6 on, 1 rule, from 10 on up to 2
+  const rules: FloorRule[] = [];
+  if (floorNumber >= 6) {
+    const pool: FloorRuleId[] = ['fast', 'hidden', 'rotate'];
+    const count = floorNumber >= 10 ? 2 : 1;
+    const chosen = new Set<FloorRuleId>();
+    while (chosen.size < count) chosen.add(pick(rng, pool));
+    for (const id of chosen) rules.push(FLOOR_RULES[id]);
+  }
+
+  // prisms
+  const prismCount = Math.min(3 + Math.floor(floorNumber * 0.8), 9);
+  const prisms: Prism[] = [];
+  const occupied = new Set<string>([`${source.x},${source.y}`]);
+  let guard = 0;
+  while (prisms.length < prismCount && guard++ < 500) {
+    const x = 2 + Math.floor(rng() * (width - 3));
+    const y = Math.floor(rng() * height);
+    const key = `${x},${y}`;
+    if (occupied.has(key)) continue;
+    occupied.add(key);
+    const type = pick(rng, PRISM_TYPES);
+    prisms.push({ x, y, type, angle: type === 'rotate' ? 45 + Math.floor(rng() * 3) * 45 : undefined });
+  }
+
+  // targets
+  const targetCount = Math.min(3 + Math.floor(floorNumber / 2), 7);
+  const targets: Target[] = [];
+  guard = 0;
+  while (targets.length < targetCount && guard++ < 500) {
+    const x = 2 + Math.floor(rng() * (width - 2));
+    const y = Math.floor(rng() * height);
+    const key = `${x},${y}`;
+    if (occupied.has(key)) continue;
+    occupied.add(key);
+    targets.push({ x, y, color: pick(rng, COLORS), alive: true });
+  }
+
+  return {
+    floor: { width, height, source, prisms, targets },
+    rules,
+    floorNumber,
+    seed,
+  };
+}

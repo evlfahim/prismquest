@@ -87,3 +87,57 @@ describe('scoring & combo', () => {
     expect(g2.combo).toBe(1);
   });
 });
+
+import { generateFloor, mulberry32, FLOOR_RULES } from './index';
+
+describe('floor generator', () => {
+  it('is deterministic for a fixed seed', () => {
+    const a = generateFloor(42, 3);
+    const b = generateFloor(42, 3);
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+
+  it('differs across seeds', () => {
+    const a = generateFloor(1, 3);
+    const b = generateFloor(2, 3);
+    expect(JSON.stringify(a.floor)).not.toBe(JSON.stringify(b.floor));
+  });
+
+  it('differs across floor numbers', () => {
+    const a = generateFloor(7, 1);
+    const b = generateFloor(7, 2);
+    expect(JSON.stringify(a.floor)).not.toBe(JSON.stringify(b.floor));
+  });
+
+  it('has no overlapping prisms/targets/source', () => {
+    const g = generateFloor(99, 5);
+    const cells = new Set<string>();
+    cells.add(`${g.floor.source.x},${g.floor.source.y}`);
+    for (const p of g.floor.prisms) {
+      const k = `${p.x},${p.y}`;
+      expect(cells.has(k)).toBe(false);
+      cells.add(k);
+    }
+    for (const t of g.floor.targets) {
+      const k = `${t.x},${t.y}`;
+      expect(cells.has(k)).toBe(false);
+      cells.add(k);
+    }
+  });
+
+  it('has no rules before floor 6, rules from floor 6', () => {
+    expect(generateFloor(5, 5).rules.length).toBe(0);
+    expect(generateFloor(5, 6).rules.length).toBeGreaterThanOrEqual(1);
+    expect(generateFloor(5, 10).rules.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('mulberry32 is deterministic', () => {
+    const r1 = mulberry32(123); const r2 = mulberry32(123);
+    for (let i = 0; i < 10; i++) expect(r1()).toBe(r2());
+  });
+
+  it('rule ids are valid', () => {
+    const g = generateFloor(11, 8);
+    for (const r of g.rules) expect(FLOOR_RULES[r.id]).toBeDefined();
+  });
+});
