@@ -40,3 +40,7 @@ Core logic (beam simulation, floor generation, upgrades, scoring) lives in src/e
 - [x] 10. Add boss-floor scene: rotating dark arcs with glowing weak point; verify beam-hit-weak-point clears boss
 - [x] 11. Polish: screen shake, slow-motion on boss hit, particle bursts on crystal break; verify feel in browser
 - [x] 12. Write README: how to run (npm install && npm run dev), controls, how to turn the engine into a plugin (pure module + adapter), screenshots
+- [ ] 13. Add energy regeneration per floor (e.g., regen over time or per crystal hit) and show a depletion flash/toast when fire() no-ops
+- [ ] 14. Actually apply the 'fast' floor rule in simulateBeam/main.ts (stepSize/speed boost) and verify it in a test
+- [ ] 15. Make rewind restore killed target crystals (and combo/score state) so the floor is consistent after R
+- [ ] 16. Fix merge-light to sweep from the source beam origin rather than re-simulating from a mid-grid final position, and add a browser/engine test
