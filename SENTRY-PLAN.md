@@ -38,5 +38,5 @@ Core logic (beam simulation, floor generation, upgrades, scoring) lives in src/e
 - [x] 8. Add localStorage persistence: run stats, achievements, best floor; verify across reload
 - [x] 9. Add EN/中文 toggle and pause/mute; verify both languages render
 - [x] 10. Add boss-floor scene: rotating dark arcs with glowing weak point; verify beam-hit-weak-point clears boss
-- [ ] 11. Polish: screen shake, slow-motion on boss hit, particle bursts on crystal break; verify feel in browser
+- [x] 11. Polish: screen shake, slow-motion on boss hit, particle bursts on crystal break; verify feel in browser
 - [ ] 12. Write README: how to run (npm install && npm run dev), controls, how to turn the engine into a plugin (pure module + adapter), screenshots

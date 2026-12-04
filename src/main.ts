@@ -6,7 +6,7 @@ import {
   bossBeamHit,
   type BeamColor, type Trail, type RunStats, type SimResult, type UpgradeCard, type RewindState,
 } from './engine';
-import { drawGame, type HudState } from './renderer';
+import { drawGame, type HudState, type Particle } from './renderer';
 import { loadSave, saveSave, recordRun, startRun, ACHIEVEMENTS, type PersistedData } from './persistence';
 import { STRINGS, type Lang } from './i18n';
 
@@ -59,6 +59,30 @@ let save: PersistedData = loadSave(typeof localStorage !== 'undefined' ? localSt
 let lastRecordedCrystals = 0;
 let toastTimer: number | undefined;
 let lastTime = performance.now();
+let particles: Particle[] = [];
+let shake = { x: 0, y: 0 };
+let shakeTime = 0;
+let slowMo = 1; // 1 = normal, <1 = slow motion
+let slowMoTime = 0;
+
+function spawnBurst(x: number, y: number, color: BeamColor, n = 14) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 2 + Math.random() * 5;
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, color, size: 0.6 + Math.random() * 0.9 });
+  }
+}
+
+function triggerShake(mag: number, ms: number) {
+  shakeTime = ms;
+  shakeMag = mag;
+}
+let shakeMag = 0;
+
+function triggerSlowMo(ms: number) {
+  slowMoTime = ms;
+  slowMo = 0.25;
+}
 
 function t(key: keyof typeof STRINGS.en): string { return STRINGS[lang][key]; }
 
@@ -113,10 +137,17 @@ function fire() {
   hitSet = new Set(sim.hits.map(h => h.targetIndex));
   const floor = { ...gen.floor, targets: gen.floor.targets.map((tg, i) => (hitSet.has(i) ? { ...tg, alive: false } : tg)) };
   gen = { ...gen, floor };
-  if (gen.boss && bossBeamHit(gen.boss, sim)) bossCleared = true;
+  if (gen.boss && bossBeamHit(gen.boss, sim)) {
+    bossCleared = true;
+    triggerSlowMo(900);
+    triggerShake(10, 500);
+    if (gen.boss) spawnBurst(gen.boss.weakX, gen.boss.weakY, beamColor, 26);
+  }
   for (const h of sim.hits) {
     const tg = gen.floor.targets[h.targetIndex];
     trails.push(createTrail({ ...tg, alive: false }));
+    spawnBurst(tg.x, tg.y, tg.color, 16);
+    triggerShake(4, 220);
   }
   game = applySim(game, sim, gen.floor);
   stats = { ...stats, score: game.score, crystals: game.crystals, combo: game.combo };
@@ -273,10 +304,25 @@ window.addEventListener('keydown', e => {
 });
 
 function frame(now: number) {
-  const dt = Math.min(50, now - lastTime);
+  const rawDt = Math.min(50, now - lastTime);
   lastTime = now;
   if (!paused) {
+    if (slowMoTime > 0) { slowMoTime -= rawDt; if (slowMoTime <= 0) slowMo = 1; }
+    const dt = rawDt * slowMo;
     trails = fadeTrails(trails, dt / 2000);
+    // particles
+    for (const p of particles) {
+      p.x += p.vx * (dt / 1000); p.y += p.vy * (dt / 1000);
+      p.vx *= 0.92; p.vy *= 0.92;
+      p.life -= dt / 700;
+    }
+    particles = particles.filter(p => p.life > 0);
+    // shake decay
+    if (shakeTime > 0) {
+      shakeTime -= rawDt;
+      const m = shakeMag * (shakeTime / 500);
+      shake = { x: (Math.random() - 0.5) * 2 * m, y: (Math.random() - 0.5) * 2 * m };
+    } else shake = { x: 0, y: 0 };
     const hud: HudState = {
       floor: stats.floor, score: stats.score, combo: stats.combo,
       energy, crystals: stats.crystals,
@@ -286,6 +332,7 @@ function frame(now: number) {
     drawGame(ctx, gen.floor, sim, gen.rules, hud, {
       cellSize: CELL, time: now, hitTargets: hitSet, trails,
       boss: gen.boss ?? null, bossHit: bossCleared,
+      particles, shake,
     });
   }
   requestAnimationFrame(frame);

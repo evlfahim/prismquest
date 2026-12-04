@@ -20,6 +20,14 @@ export interface HudState {
   lang: Lang;
 }
 
+export interface Particle {
+  x: number; y: number; // cell coords (float)
+  vx: number; vy: number; // cells per second
+  life: number; // 0..1
+  color: BeamColor;
+  size: number; // px radius scale
+}
+
 export interface RenderOptions {
   cellSize?: number;
   time?: number; // ms for animation
@@ -28,6 +36,8 @@ export interface RenderOptions {
   trails?: { x: number; y: number; color: BeamColor; strength: number }[];
   boss?: Boss | null;
   bossHit?: boolean;
+  particles?: Particle[];
+  shake?: { x: number; y: number };
 }
 
 export function drawGame(
@@ -42,6 +52,9 @@ export function drawGame(
   const w = floor.width * cell;
   const h = floor.height * cell;
   const t = (opts.time ?? 0) / 1000;
+
+  ctx.save();
+  if (opts.shake) ctx.translate(opts.shake.x, opts.shake.y);
 
   // background
   ctx.fillStyle = '#0b0e1a';
@@ -164,6 +177,21 @@ export function drawGame(
     }
     ctx.restore();
   }
+
+  // particles
+  for (const p of opts.particles ?? []) {
+    const hex = COLOR_HEX[p.color];
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+    ctx.fillStyle = hex;
+    ctx.shadowColor = hex; ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc((p.x + 0.5) * cell, (p.y + 0.5) * cell, Math.max(1, p.size * cell * 0.12 * p.life), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.restore();
 
   // HUD bar (drawn below grid area by caller; here we draw a top strip inside canvas)
   drawHud(ctx, hud, w, t);
