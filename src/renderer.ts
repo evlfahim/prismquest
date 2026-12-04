@@ -1,5 +1,6 @@
 // Canvas 2D renderer — thin browser shell over the pure engine.
 import type { Floor, SimResult, FloorRule, BeamColor } from './engine';
+import { STRINGS, type Lang } from './i18n';
 
 export const COLOR_HEX: Record<BeamColor, string> = {
   red: '#ff4d4d',
@@ -16,7 +17,7 @@ export interface HudState {
   energy: number; // 0..1
   crystals: number;
   totalCrystals: number;
-  lang: 'en' | 'zh';
+  lang: Lang;
 }
 
 export interface RenderOptions {
@@ -187,17 +188,18 @@ function drawHud(ctx: CanvasRenderingContext2D, hud: HudState, w: number, _t: nu
   ctx.beginPath(); ctx.moveTo(0, barH); ctx.lineTo(w, barH); ctx.stroke();
 
   const zh = hud.lang === 'zh';
+  const S = STRINGS[hud.lang];
   ctx.textBaseline = 'middle';
   ctx.font = 'bold 13px system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillStyle = '#9fc4ff';
-  ctx.fillText(zh ? `第 ${hud.floor} 层` : `Floor ${hud.floor}`, 10, barH / 2);
+  ctx.fillText(zh ? `第 ${hud.floor} 层` : `${S.floor} ${hud.floor}`, 10, barH / 2);
 
   ctx.fillStyle = '#ffd94d';
-  ctx.fillText(`${zh ? '得分' : 'Score'} ${hud.score}`, 110, barH / 2);
+  ctx.fillText(`${S.score} ${hud.score}`, 110, barH / 2);
 
   ctx.fillStyle = hud.combo > 1 ? '#4dff88' : '#8a93b0';
-  ctx.fillText(`${zh ? '连击' : 'Combo'} x${hud.combo}`, 230, barH / 2);
+  ctx.fillText(`${S.combo} x${hud.combo}`, 230, barH / 2);
 
   // energy bar
   const barW = Math.max(60, w - 380);
@@ -213,6 +215,6 @@ function drawHud(ctx: CanvasRenderingContext2D, hud: HudState, w: number, _t: nu
   ctx.fillStyle = '#cfe2ff';
   ctx.font = '11px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(`${hud.crystals}/${hud.totalCrystals} ${zh ? '水晶' : 'crystals'}`, bx + barW / 2, barH / 2 + 0.5);
+  ctx.fillText(`${hud.crystals}/${hud.totalCrystals} ${S.crystals}`, bx + barW / 2, barH / 2 + 0.5);
   ctx.restore();
 }

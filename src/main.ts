@@ -7,12 +7,18 @@ import {
 } from './engine';
 import { drawGame, type HudState } from './renderer';
 import { loadSave, saveSave, recordRun, startRun, ACHIEVEMENTS, type PersistedData } from './persistence';
+import { STRINGS, type Lang } from './i18n';
 
 const CELL = 48;
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
   <div class="stage">
     <canvas id="game"></canvas>
+    <div class="controls" id="controls">
+      <button id="btn-pause" type="button"></button>
+      <button id="btn-mute" type="button"></button>
+      <button id="btn-lang" type="button"></button>
+    </div>
     <div class="hint" id="hint"></div>
     <div class="draft" id="draft" hidden></div>
     <div class="overlay" id="overlay" hidden></div>
@@ -25,6 +31,9 @@ const hintEl = document.getElementById('hint')!;
 const draftEl = document.getElementById('draft')!;
 const overlayEl = document.getElementById('overlay')!;
 const toastEl = document.getElementById('toast')!;
+const btnPause = document.getElementById('btn-pause') as HTMLButtonElement;
+const btnMute = document.getElementById('btn-mute') as HTMLButtonElement;
+const btnLang = document.getElementById('btn-lang') as HTMLButtonElement;
 
 const seed = (Math.random() * 1e9) >>> 0;
 let stats: RunStats = createRunStats(seed);
@@ -37,7 +46,7 @@ let trails: Trail[] = [];
 let sim: SimResult = simulateBeam(gen.floor, angle, { beamColor });
 let hitSet = new Set<number>();
 let energy = 1;
-let lang: 'en' | 'zh' = 'en';
+let lang: Lang = 'en';
 let paused = false;
 let muted = false;
 let burst = false;
@@ -49,22 +58,7 @@ let lastRecordedCrystals = 0;
 let toastTimer: number | undefined;
 let lastTime = performance.now();
 
-const T = {
-  en: {
-    hint: 'Aim · Click/Space fire · Q/E color · 1/2/3 pick · SHIFT burst · F merge · R rewind · P pause · M mute · L lang',
-    paused: 'PAUSED', muted: '🔇', unmuted: '🔊', boss: 'BOSS',
-    draftTitle: 'Choose an upgrade', pick: 'Press 1/2/3 or click',
-    cleared: 'Floor cleared!',
-  },
-  zh: {
-    hint: '瞄准 · 点击/空格发射 · Q/E 颜色 · 1/2/3 选择 · SHIFT 爆发 · F 合并 · R 回溯 · P 暂停 · M 静音 · L 语言',
-    paused: '暂停', muted: '🔇', unmuted: '🔊', boss: 'BOSS',
-    draftTitle: '选择强化', pick: '按 1/2/3 或点击',
-    cleared: '通关！',
-  },
-};
-
-function t(key: keyof typeof T.en): string { return T[lang][key]; }
+function t(key: keyof typeof STRINGS.en): string { return STRINGS[lang][key]; }
 
 function showToast(msg: string) {
   toastEl.textContent = msg;
@@ -201,15 +195,24 @@ function cycleColor(d: number) {
 function toggleLang() {
   lang = lang === 'en' ? 'zh' : 'en';
   renderDraft();
+  updateHint();
+  updateControls();
 }
 
 function togglePause() {
   paused = !paused;
   overlayEl.hidden = !paused;
   overlayEl.textContent = t('paused');
+  updateControls();
 }
 
-function toggleMute() { muted = !muted; }
+function toggleMute() { muted = !muted; updateHint(); updateControls(); }
+
+function updateControls() {
+  btnPause.textContent = paused ? `▶ ${t('pauseBtn')}` : `⏸ ${t('pauseBtn')}`;
+  btnMute.textContent = muted ? `${t('muted')} ${t('muteBtn')}` : `${t('unmuted')} ${t('muteBtn')}`;
+  btnLang.textContent = t('langBtn');
+}
 
 function jumpToFloor(n: number) {
   // restart run at floor n (1/2/3)
@@ -231,9 +234,13 @@ function jumpToFloor(n: number) {
 
 function updateHint() {
   const boss = isBossFloor(stats.floor) ? ` · ${t('boss')}` : '';
-  const best = ` · ${lang === 'zh' ? '最佳' : 'Best'}: ${save.bestFloor} · 🏆 ${save.achievements.length}/${ACHIEVEMENTS.length}`;
+  const best = ` · ${t('best')}: ${save.bestFloor} · 🏆 ${save.achievements.length}/${ACHIEVEMENTS.length}`;
   hintEl.textContent = `${t('hint')}${boss}${best} ${muted ? t('muted') : t('unmuted')}`;
 }
+
+btnPause.addEventListener('click', togglePause);
+btnMute.addEventListener('click', toggleMute);
+btnLang.addEventListener('click', toggleLang);
 
 window.addEventListener('beforeunload', () => {
   persist(stats.crystals - lastRecordedCrystals);
@@ -278,4 +285,5 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 updateHint();
+updateControls();
 requestAnimationFrame(frame);

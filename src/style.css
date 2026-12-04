@@ -17,3 +17,6 @@ canvas { background: #0b0e1a; border-radius: 10px; box-shadow: 0 0 40px rgba(80,
 .draft-hint { font-size: 0.75rem; color: #8a93b0; }
 .overlay { position: fixed; inset: 0; display: grid; place-content: center; background: rgba(5,8,18,0.55); font-size: 3rem; font-weight: 800; letter-spacing: 0.2em; color: #ffd94d; pointer-events: none; }
 .toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); background: #1a2040; border: 1px solid #ffd94d; color: #ffd94d; padding: 8px 16px; border-radius: 10px; font-weight: 700; z-index: 20; box-shadow: 0 4px 24px rgba(0,0,0,.5); }
+.controls { display: flex; gap: 0.5rem; justify-content: center; }
+.controls button { background: #141a30; color: #cfe2ff; border: 1px solid rgba(150,180,255,0.5); border-radius: 8px; padding: 6px 12px; font-family: inherit; font-size: 0.8rem; cursor: pointer; }
+.controls button:hover { border-color: #ffd94d; color: #ffd94d; }
