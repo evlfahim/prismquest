@@ -330,3 +330,18 @@ describe('fast floor rule', () => {
     expect(len(fast)).toBeGreaterThan(len(slow));
   });
 });
+
+describe('merge-light sweep from source', () => {
+  it('re-simulating from the source starts the beam at the source cell', () => {
+    const floor = generateFloor(7, 1).floor;
+    const sim = simulateBeam(floor, 30, { beamColor: 'red' });
+    const merged = mergeBeams(sim.beams);
+    expect(merged).not.toBeNull();
+    const angle = Math.atan2(merged!.dy, merged!.dx) * 180 / Math.PI;
+    const swept = simulateBeam(floor, angle, { beamColor: 'red' });
+    expect(swept.segments.length).toBeGreaterThan(0);
+    const first = swept.segments[0];
+    expect(first.x1).toBeCloseTo(floor.source.x + 0.5, 1);
+    expect(first.y1).toBeCloseTo(floor.source.y + 0.5, 1);
+  });
+});

@@ -43,4 +43,4 @@ Core logic (beam simulation, floor generation, upgrades, scoring) lives in src/e
 - [x] 13. Add energy regeneration per floor (e.g., regen over time or per crystal hit) and show a depletion flash/toast when fire() no-ops
 - [x] 14. Actually apply the 'fast' floor rule in simulateBeam/main.ts (stepSize/speed boost) and verify it in a test
 - [x] 15. Make rewind restore killed target crystals (and combo/score state) so the floor is consistent after R
-- [ ] 16. Fix merge-light to sweep from the source beam origin rather than re-simulating from a mid-grid final position, and add a browser/engine test
+- [x] 16. Fix merge-light to sweep from the source beam origin rather than re-simulating from a mid-grid final position, and add a browser/engine test

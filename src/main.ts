@@ -230,7 +230,9 @@ function doMerge() {
   const merged = mergeBeams(sim.beams);
   if (!merged) return;
   mergesLeft--;
-  sim = simulateBeam(gen.floor, angle, { beamColor, startBeam: merged, trails, fast: fastRule() });
+  // Sweep from the source: re-simulate from the floor source with the merged direction.
+  const mergedAngle = Math.atan2(merged.dy, merged.dx) * 180 / Math.PI;
+  sim = simulateBeam(gen.floor, mergedAngle, { beamColor, trails, fast: fastRule() });
   hitSet = new Set(sim.hits.map(h => h.targetIndex));
 }
 

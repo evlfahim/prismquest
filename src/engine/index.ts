@@ -107,6 +107,7 @@ export function simulateBeam(floor: Floor, angleDeg: number, opts: SimOptions = 
 
   const segments: Segment[] = [];
   const hits: BeamHit[] = [];
+  const finalBeams: Beam[] = [];
   const hitSet = new Set<number>();
   let combo = opts.combo ?? 0;
   let lastColor = opts.lastHitColor ?? null;
@@ -168,12 +169,10 @@ export function simulateBeam(floor: Floor, angleDeg: number, opts: SimOptions = 
           const score = scoreForHit(colorMatch, combo);
           hits.push({ targetIndex: ti, x: cx + 0.5, y: cy + 0.5, colorMatch, score });
         }
+        segments.push({ x1: px, y1: py, x2: nx, y2: ny, color: b.color });
         px = nx; py = ny;
-        // stop if we've left the grid via target? no, continue
       }
-      if (alive) {
-        segments.push({ x1: px, y1: py, x2: px + dx * step, y2: py + dy * step, color: b.color });
-      }
+      finalBeams.push({ x: px, y: py, dx, dy, color: b.color });
       // keep beam alive for next iteration if it didn't die at bounds
       if (alive) next.push({ x: px, y: py, dx, dy, color: b.color });
     }
@@ -181,7 +180,7 @@ export function simulateBeam(floor: Floor, angleDeg: number, opts: SimOptions = 
     if (beams.length > maxBeams) beams = beams.slice(0, maxBeams);
   }
 
-  return { segments, hits, beams };
+  return { segments, hits, beams: finalBeams };
 }
 
 export interface GameState {
