@@ -3,3 +3,6 @@
 body { margin: 0; background: #0b0e1a; color: #e8ecff; font-family: system-ui, sans-serif; }
 .shell { min-height: 100vh; display: grid; place-content: center; text-align: center; gap: 0.5rem; }
 .shell h1 { font-size: 3rem; margin: 0; letter-spacing: 0.05em; background: linear-gradient(90deg,#ff6b6b,#ffd93d,#6bff8f,#6bcbff,#c86bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stage { min-height: 100vh; display: grid; place-content: center; gap: 0.6rem; padding: 0.5rem; }
+canvas { background: #0b0e1a; border-radius: 10px; box-shadow: 0 0 40px rgba(80,120,255,0.25); touch-action: none; cursor: crosshair; }
+.hint { color: #8a93b0; font-size: 0.8rem; text-align: center; }
