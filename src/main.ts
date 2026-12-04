@@ -1,8 +1,9 @@
 import './style.css';
 import {
   generateFloor, simulateBeam, applySim, createGame, createRunStats,
-  advanceFloor, recordCombo,
-  createTrail, fadeTrails, type BeamColor, type Trail, type RunStats,
+  advanceFloor, recordCombo, draftUpgrades, applyUpgrade, isBossFloor,
+  createTrail, fadeTrails, mergeBeams, createRewind, pushRewind, rewind,
+  type BeamColor, type Trail, type RunStats, type SimResult, type UpgradeCard, type RewindState,
 } from './engine';
 import { drawGame, type HudState } from './renderer';
 
@@ -11,11 +12,16 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
   <div class="stage">
     <canvas id="game"></canvas>
-    <div class="hint">Aim with mouse / touch · Click or Space to fire · Q/E color · R rewind</div>
+    <div class="hint" id="hint"></div>
+    <div class="draft" id="draft" hidden></div>
+    <div class="overlay" id="overlay" hidden></div>
   </div>`;
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
+const hintEl = document.getElementById('hint')!;
+const draftEl = document.getElementById('draft')!;
+const overlayEl = document.getElementById('overlay')!;
 
 const seed = (Math.random() * 1e9) >>> 0;
 let stats: RunStats = createRunStats(seed);
@@ -25,18 +31,41 @@ let angle = 0;
 let beamColor: BeamColor = 'red';
 const COLOR_ORDER: BeamColor[] = ['red', 'yellow', 'green', 'blue', 'violet'];
 let trails: Trail[] = [];
-let sim = simulateBeam(gen.floor, angle, { beamColor } as never);
+let sim: SimResult = simulateBeam(gen.floor, angle, { beamColor });
 let hitSet = new Set<number>();
 let energy = 1;
 let lang: 'en' | 'zh' = 'en';
+let paused = false;
+let muted = false;
+let burst = false;
+let rewindState: RewindState = createRewind(stats.rewinds);
+let mergesLeft = stats.merges;
+let draft: UpgradeCard[] | null = null;
 let lastTime = performance.now();
+
+const T = {
+  en: {
+    hint: 'Aim · Click/Space fire · Q/E color · 1/2/3 pick · SHIFT burst · F merge · R rewind · P pause · M mute · L lang',
+    paused: 'PAUSED', muted: '🔇', unmuted: '🔊', boss: 'BOSS',
+    draftTitle: 'Choose an upgrade', pick: 'Press 1/2/3 or click',
+    cleared: 'Floor cleared!',
+  },
+  zh: {
+    hint: '瞄准 · 点击/空格发射 · Q/E 颜色 · 1/2/3 选择 · SHIFT 爆发 · F 合并 · R 回溯 · P 暂停 · M 静音 · L 语言',
+    paused: '暂停', muted: '🔇', unmuted: '🔊', boss: 'BOSS',
+    draftTitle: '选择强化', pick: '按 1/2/3 或点击',
+    cleared: '通关！',
+  },
+};
+
+function t(key: keyof typeof T.en): string { return T[lang][key]; }
 
 function resize() {
   const w = gen.floor.width * CELL;
   const h = gen.floor.height * CELL;
   canvas.width = w; canvas.height = h;
   canvas.style.width = `${Math.min(w, window.innerWidth - 16)}px`;
-  canvas.style.height = `${Math.min(h, (window.innerHeight - 80))}px`;
+  canvas.style.height = `${Math.min(h, window.innerHeight - 80)}px`;
 }
 resize();
 window.addEventListener('resize', resize);
@@ -48,61 +77,166 @@ function aimAt(clientX: number, clientY: number) {
   const mx = ((clientX - rect.left) / rect.width) * canvas.width;
   const my = ((clientY - rect.top) / rect.height) * canvas.height;
   angle = (Math.atan2(my - sy, mx - sx) * 180) / Math.PI;
-  sim = simulateBeam(gen.floor, angle, { beamColor } as never);
+  sim = simulateBeam(gen.floor, angle, { beamColor, trails });
 }
 
 function fire() {
-  sim = simulateBeam(gen.floor, angle, { beamColor } as never);
+  if (paused || draft) return;
+  const cost = burst ? 0.15 : 0.08;
+  if (energy < cost) return;
+  sim = simulateBeam(gen.floor, angle, { beamColor, trails, stepSize: burst ? 0.1 : 0.05 });
   hitSet = new Set(sim.hits.map(h => h.targetIndex));
-  // mark targets hit as broken (visual)
-  const floor = { ...gen.floor, targets: gen.floor.targets.map((t, i) => (hitSet.has(i) ? { ...t, alive: false } : t)) };
+  const floor = { ...gen.floor, targets: gen.floor.targets.map((tg, i) => (hitSet.has(i) ? { ...tg, alive: false } : tg)) };
   gen = { ...gen, floor };
   for (const h of sim.hits) {
-    const t = gen.floor.targets[h.targetIndex];
-    trails.push(createTrail({ ...t, alive: false }));
+    const tg = gen.floor.targets[h.targetIndex];
+    trails.push(createTrail({ ...tg, alive: false }));
   }
   game = applySim(game, sim, gen.floor);
   stats = { ...stats, score: game.score, crystals: game.crystals, combo: game.combo };
   stats = recordCombo(stats, game.combo);
-  energy = Math.max(0, energy - 0.08);
-  if (gen.floor.targets.every(t => !t.alive)) {
-    // floor cleared
+  rewindState = pushRewind(rewindState, sim);
+  energy = Math.max(0, energy - cost);
+  burst = false;
+  if (gen.floor.targets.every(tg => !tg.alive)) {
+    // floor cleared → draft
     stats = advanceFloor(stats);
     game = createGame(seed);
     game.score = stats.score; game.crystals = stats.crystals;
-    gen = generateFloor(seed, stats.floor);
-    hitSet = new Set();
-    trails = [];
-    energy = 1;
-    sim = simulateBeam(gen.floor, angle, { beamColor } as never);
-    resize();
+    draft = draftUpgrades(seed, stats.floor, 3);
+    renderDraft();
   }
+}
+
+function renderDraft() {
+  if (!draft) { draftEl.hidden = true; draftEl.innerHTML = ''; return; }
+  draftEl.hidden = false;
+  draftEl.innerHTML = `
+    <div class="draft-title">${t('draftTitle')}</div>
+    <div class="draft-cards">
+      ${draft.map((c, i) => `
+        <button class="card" data-i="${i}">
+          <span class="key">${i + 1}</span>
+          <span class="card-name">${lang === 'zh' ? c.nameZh : c.name}</span>
+          <span class="card-desc">${lang === 'zh' ? c.descriptionZh : c.description}</span>
+        </button>`).join('')}
+    </div>
+    <div class="draft-hint">${t('pick')}</div>`;
+  draftEl.querySelectorAll<HTMLButtonElement>('.card').forEach(btn => {
+    btn.addEventListener('click', () => pickDraft(Number(btn.dataset.i)));
+  });
+}
+
+function pickDraft(i: number) {
+  if (!draft || !draft[i]) return;
+  const card = draft[i];
+  stats = applyUpgrade(stats, card);
+  rewindState = createRewind(stats.rewinds);
+  mergesLeft = stats.merges;
+  draft = null;
+  draftEl.hidden = true; draftEl.innerHTML = '';
+  gen = generateFloor(seed, stats.floor);
+  hitSet = new Set();
+  trails = [];
+  energy = 1;
+  sim = simulateBeam(gen.floor, angle, { beamColor });
+  resize();
+}
+
+function doMerge() {
+  if (paused || draft) return;
+  if (mergesLeft <= 0) return;
+  const merged = mergeBeams(sim.beams);
+  if (!merged) return;
+  mergesLeft--;
+  sim = simulateBeam(gen.floor, angle, { beamColor, startBeam: merged, trails });
+  hitSet = new Set(sim.hits.map(h => h.targetIndex));
+}
+
+function doRewind() {
+  if (paused || draft) return;
+  const { state, result } = rewind(rewindState);
+  if (!result) return;
+  rewindState = state;
+  sim = result;
+  hitSet = new Set(result.hits.map(h => h.targetIndex));
+}
+
+function cycleColor(d: number) {
+  const i = COLOR_ORDER.indexOf(beamColor);
+  beamColor = COLOR_ORDER[(i + d + COLOR_ORDER.length) % COLOR_ORDER.length];
+  sim = simulateBeam(gen.floor, angle, { beamColor, trails });
+}
+
+function toggleLang() {
+  lang = lang === 'en' ? 'zh' : 'en';
+  renderDraft();
+}
+
+function togglePause() {
+  paused = !paused;
+  overlayEl.hidden = !paused;
+  overlayEl.textContent = t('paused');
+}
+
+function toggleMute() { muted = !muted; }
+
+function jumpToFloor(n: number) {
+  // restart run at floor n (1/2/3)
+  stats = createRunStats(seed);
+  stats.floor = n;
+  game = createGame(seed);
+  gen = generateFloor(seed, stats.floor);
+  hitSet = new Set(); trails = []; energy = 1;
+  rewindState = createRewind(stats.rewinds);
+  mergesLeft = stats.merges;
+  draft = null; draftEl.hidden = true; draftEl.innerHTML = '';
+  sim = simulateBeam(gen.floor, angle, { beamColor });
+  resize();
+}
+
+function updateHint() {
+  const boss = isBossFloor(stats.floor) ? ` · ${t('boss')}` : '';
+  hintEl.textContent = `${t('hint')}${boss} ${muted ? t('muted') : t('unmuted')}`;
 }
 
 canvas.addEventListener('pointermove', e => aimAt(e.clientX, e.clientY));
 canvas.addEventListener('pointerdown', e => { aimAt(e.clientX, e.clientY); fire(); });
+
 window.addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); fire(); }
-  else if (e.code === 'KeyQ' || e.code === 'KeyE') {
-    const i = COLOR_ORDER.indexOf(beamColor);
-    const d = e.code === 'KeyE' ? 1 : -1;
-    beamColor = COLOR_ORDER[(i + d + COLOR_ORDER.length) % COLOR_ORDER.length];
-    sim = simulateBeam(gen.floor, angle, { beamColor } as never);
+  else if (e.code === 'KeyQ') cycleColor(-1);
+  else if (e.code === 'KeyE') cycleColor(1);
+  else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') { burst = true; }
+  else if (e.code === 'KeyF') doMerge();
+  else if (e.code === 'KeyR') doRewind();
+  else if (e.code === 'KeyP') togglePause();
+  else if (e.code === 'KeyM') toggleMute();
+  else if (e.code === 'KeyL') toggleLang();
+  else if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') {
+    const i = Number(e.code.slice(-1)) - 1;
+    if (draft) pickDraft(i);
+    else jumpToFloor(i + 1);
   }
+  updateHint();
 });
 
 function frame(now: number) {
   const dt = Math.min(50, now - lastTime);
   lastTime = now;
-  trails = fadeTrails(trails, dt / 2000);
-  const hud: HudState = {
-    floor: stats.floor, score: stats.score, combo: stats.combo,
-    energy, crystals: stats.crystals, totalCrystals: stats.crystals + gen.floor.targets.filter(t => t.alive).length,
-    lang,
-  };
-  drawGame(ctx, gen.floor, sim, gen.rules, hud, {
-    cellSize: CELL, time: now, hitTargets: hitSet, trails,
-  });
+  if (!paused) {
+    trails = fadeTrails(trails, dt / 2000);
+    const hud: HudState = {
+      floor: stats.floor, score: stats.score, combo: stats.combo,
+      energy, crystals: stats.crystals,
+      totalCrystals: stats.crystals + gen.floor.targets.filter(tg => tg.alive).length,
+      lang,
+    };
+    drawGame(ctx, gen.floor, sim, gen.rules, hud, {
+      cellSize: CELL, time: now, hitTargets: hitSet, trails,
+    });
+  }
   requestAnimationFrame(frame);
 }
+updateHint();
 requestAnimationFrame(frame);

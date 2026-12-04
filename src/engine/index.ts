@@ -63,6 +63,8 @@ export interface SimOptions {
   lastHitColor?: BeamColor | null;
   trails?: Trail[];
   trailBoost?: number; // step multiplier while inside a trail cell
+  beamColor?: BeamColor;
+  startBeam?: Beam; // optional explicit starting beam (used by merge-light)
 }
 
 const DEG = Math.PI / 180;
@@ -109,11 +111,10 @@ export function simulateBeam(floor: Floor, angleDeg: number, opts: SimOptions = 
   let lastColor = opts.lastHitColor ?? null;
 
   const a = angleDeg * DEG;
-  let beams: Beam[] = [{ x: floor.source.x + 0.5, y: floor.source.y + 0.5, dx: Math.cos(a), dy: Math.sin(a), color: 'red' }];
-  // color is set by caller via opts? keep simple: beams carry color from source; default red.
-  // Caller can pass beamColor via opts extension below.
-  const beamColor = (opts as { beamColor?: BeamColor }).beamColor ?? 'red';
-  beams.forEach(b => (b.color = beamColor));
+  const beamColor = opts.beamColor ?? 'red';
+  let beams: Beam[] = opts.startBeam
+    ? [{ ...opts.startBeam, color: opts.startBeam.color ?? beamColor }]
+    : [{ x: floor.source.x + 0.5, y: floor.source.y + 0.5, dx: Math.cos(a), dy: Math.sin(a), color: beamColor }];
 
   let steps = 0;
   while (beams.length > 0 && steps < maxSteps) {
