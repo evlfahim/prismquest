@@ -231,6 +231,7 @@ export interface GeneratedFloor {
   rules: FloorRule[];
   floorNumber: number;
   seed: number;
+  boss?: Boss;
 }
 
 /** Deterministic PRNG (mulberry32). */
@@ -281,8 +282,10 @@ export function generateFloor(seed: number, floorNumber: number): GeneratedFloor
     prisms.push({ x, y, type, angle: type === 'rotate' ? 45 + Math.floor(rng() * 3) * 45 : undefined });
   }
 
+  // boss floors: no crystal targets, just the boss
+  const boss = isBossFloor(floorNumber) ? generateBoss(seed, floorNumber) : undefined;
   // targets
-  const targetCount = Math.min(3 + Math.floor(floorNumber / 2), 7);
+  const targetCount = boss ? 0 : Math.min(3 + Math.floor(floorNumber / 2), 7);
   const targets: Target[] = [];
   guard = 0;
   while (targets.length < targetCount && guard++ < 500) {
@@ -299,6 +302,7 @@ export function generateFloor(seed: number, floorNumber: number): GeneratedFloor
     rules,
     floorNumber,
     seed,
+    boss,
   };
 }
 
@@ -440,4 +444,56 @@ export function rewind(r: RewindState): { state: RewindState; result: SimResult 
   const history = [...r.history];
   const result = history.pop()!;
   return { state: { uses: r.uses - 1, history }, result };
+}
+
+// ---------- Boss floors ----------
+
+export interface Boss {
+  cx: number; // center in cell coords (float)
+  cy: number;
+  radius: number; // in cells
+  weakX: number; // weak-point cell coords
+  weakY: number;
+  arcs: number; // number of rotating dark arcs
+  arcSpeed: number; // radians per second
+}
+
+/** Deterministic boss for a boss floor. */
+export function generateBoss(seed: number, floorNumber: number): Boss {
+  const rng = mulberry32((seed * 7919 + floorNumber * 104729) >>> 0);
+  const width = 12, height = 9;
+  const cx = width - 2.5;
+  const cy = 1.5 + rng() * (height - 3);
+  const radius = 1.7;
+  const dirs = [0, 45, 90, 135, 180, 225, 270, 315];
+  const angle = pick(rng, dirs) * DEG;
+  const weakX = Math.round(cx + Math.cos(angle) * radius);
+  const weakY = Math.round(cy + Math.sin(angle) * radius);
+  return {
+    cx, cy, radius,
+    weakX: Math.max(0, Math.min(width - 1, weakX)),
+    weakY: Math.max(0, Math.min(height - 1, weakY)),
+    arcs: 3 + Math.floor(rng() * 3),
+    arcSpeed: 0.6 + rng() * 0.8,
+  };
+}
+
+/** True if a point (cell coords) is inside the boss weak-point cell. */
+export function bossHit(boss: Boss, x: number, y: number): boolean {
+  return Math.floor(x) === boss.weakX && Math.floor(y) === boss.weakY;
+}
+
+/** True if any beam segment passes through the boss weak-point cell. */
+export function bossBeamHit(boss: Boss, sim: SimResult): boolean {
+  for (const seg of sim.segments) {
+    // sample along the segment
+    const len = Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1);
+    const steps = Math.max(1, Math.ceil(len / 0.1));
+    for (let i = 0; i <= steps; i++) {
+      const x = seg.x1 + (seg.x2 - seg.x1) * (i / steps);
+      const y = seg.y1 + (seg.y2 - seg.y1) * (i / steps);
+      if (bossHit(boss, x, y)) return true;
+    }
+  }
+  return false;
 }

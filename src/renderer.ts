@@ -1,5 +1,5 @@
 // Canvas 2D renderer — thin browser shell over the pure engine.
-import type { Floor, SimResult, FloorRule, BeamColor } from './engine';
+import type { Floor, SimResult, FloorRule, BeamColor, Boss } from './engine';
 import { STRINGS, type Lang } from './i18n';
 
 export const COLOR_HEX: Record<BeamColor, string> = {
@@ -26,6 +26,8 @@ export interface RenderOptions {
   showHiddenTargets?: boolean; // hidden rule: targets hidden until hit
   hitTargets?: Set<number>;
   trails?: { x: number; y: number; color: BeamColor; strength: number }[];
+  boss?: Boss | null;
+  bossHit?: boolean;
 }
 
 export function drawGame(
@@ -132,6 +134,9 @@ export function drawGame(
     ctx.restore();
   });
 
+  // boss
+  if (opts.boss) drawBoss(ctx, opts.boss, cell, t, opts.bossHit ?? false);
+
   // beam segments with glow
   if (sim) {
     ctx.save();
@@ -177,6 +182,39 @@ export function drawGame(
     ctx.fillText(`⚑ ${labels}`, 20, 23);
     ctx.restore();
   }
+}
+
+function drawBoss(ctx: CanvasRenderingContext2D, boss: Boss, cell: number, t: number, hit: boolean): void {
+  const cx = (boss.cx + 0.5) * cell;
+  const cy = (boss.cy + 0.5) * cell;
+  const r = boss.radius * cell;
+  // dark body
+  ctx.save();
+  ctx.fillStyle = 'rgba(8,10,22,0.9)';
+  ctx.strokeStyle = 'rgba(160,120,220,0.6)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // rotating dark arcs
+  for (let i = 0; i < boss.arcs; i++) {
+    const a0 = t * boss.arcSpeed + (i * Math.PI * 2) / boss.arcs;
+    ctx.strokeStyle = 'rgba(30,20,50,0.95)';
+    ctx.lineWidth = cell * 0.55;
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.72, a0, a0 + Math.PI * 0.45); ctx.stroke();
+  }
+  // weak point
+  const wx = (boss.weakX + 0.5) * cell;
+  const wy = (boss.weakY + 0.5) * cell;
+  const pulse = 1 + Math.sin(t * 6) * 0.25;
+  const grad = ctx.createRadialGradient(wx, wy, 1, wx, wy, cell * 0.45 * pulse);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.4, '#ffd94d');
+  grad.addColorStop(1, 'rgba(255,217,77,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(wx, wy, cell * 0.45 * pulse, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = hit ? '#4dff88' : '#ffd94d';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(wx, wy, cell * 0.3 * pulse, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
 }
 
 function drawHud(ctx: CanvasRenderingContext2D, hud: HudState, w: number, _t: number): void {

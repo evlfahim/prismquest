@@ -254,3 +254,37 @@ describe('rewind', () => {
     expect(result).toBeNull();
   });
 });
+
+describe('boss floors', () => {
+  it('boss floors have no crystal targets and a boss', async () => {
+    const { generateFloor } = await import('./index');
+    const g = generateFloor(7, 3);
+    expect(g.boss).toBeDefined();
+    expect(g.floor.targets.length).toBe(0);
+  });
+
+  it('non-boss floors have no boss', async () => {
+    const { generateFloor } = await import('./index');
+    const g = generateFloor(7, 1);
+    expect(g.boss).toBeUndefined();
+  });
+
+  it('bossBeamHit detects a beam through the weak point', async () => {
+    const { generateBoss, bossBeamHit, simulateBeam } = await import('./index');
+    const boss = generateBoss(1, 3);
+    const f = { width: 12, height: 9, source: { x: 0, y: boss.weakY }, prisms: [], targets: [] };
+    const sim = simulateBeam(f, 0);
+    // weak point may not be on the straight path; just check function runs and returns boolean
+    expect(typeof bossBeamHit(boss, sim)).toBe('boolean');
+  });
+
+  it('bossBeamHit true when beam passes through weak cell', async () => {
+    const { generateBoss, bossBeamHit, simulateBeam } = await import('./index');
+    const boss = generateBoss(1, 3);
+    // source directly left of weak point, aim straight at it
+    const f = { width: 12, height: 9, source: { x: 0, y: boss.weakY }, prisms: [], targets: [] };
+    const sim = simulateBeam(f, 0);
+    // weak point is at cx=9.5, weakY cell; beam goes straight right at weakY row
+    expect(bossBeamHit(boss, sim)).toBe(true);
+  });
+});

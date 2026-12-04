@@ -3,6 +3,7 @@ import {
   generateFloor, simulateBeam, applySim, createGame, createRunStats,
   advanceFloor, recordCombo, draftUpgrades, applyUpgrade, isBossFloor,
   createTrail, fadeTrails, mergeBeams, createRewind, pushRewind, rewind,
+  bossBeamHit,
   type BeamColor, type Trail, type RunStats, type SimResult, type UpgradeCard, type RewindState,
 } from './engine';
 import { drawGame, type HudState } from './renderer';
@@ -44,6 +45,7 @@ let beamColor: BeamColor = 'red';
 const COLOR_ORDER: BeamColor[] = ['red', 'yellow', 'green', 'blue', 'violet'];
 let trails: Trail[] = [];
 let sim: SimResult = simulateBeam(gen.floor, angle, { beamColor });
+let bossCleared = false;
 let hitSet = new Set<number>();
 let energy = 1;
 let lang: Lang = 'en';
@@ -111,6 +113,7 @@ function fire() {
   hitSet = new Set(sim.hits.map(h => h.targetIndex));
   const floor = { ...gen.floor, targets: gen.floor.targets.map((tg, i) => (hitSet.has(i) ? { ...tg, alive: false } : tg)) };
   gen = { ...gen, floor };
+  if (gen.boss && bossBeamHit(gen.boss, sim)) bossCleared = true;
   for (const h of sim.hits) {
     const tg = gen.floor.targets[h.targetIndex];
     trails.push(createTrail({ ...tg, alive: false }));
@@ -121,7 +124,8 @@ function fire() {
   rewindState = pushRewind(rewindState, sim);
   energy = Math.max(0, energy - cost);
   burst = false;
-  if (gen.floor.targets.every(tg => !tg.alive)) {
+  const floorCleared = gen.boss ? bossCleared : gen.floor.targets.every(tg => !tg.alive);
+  if (floorCleared) {
     // floor cleared → persist + draft
     persist(stats.crystals - lastRecordedCrystals, stats.floor + 1);
     stats = advanceFloor(stats);
@@ -163,6 +167,7 @@ function pickDraft(i: number) {
   hitSet = new Set();
   trails = [];
   energy = 1;
+  bossCleared = false;
   sim = simulateBeam(gen.floor, angle, { beamColor });
   resize();
 }
@@ -224,7 +229,7 @@ function jumpToFloor(n: number) {
   stats.floor = n;
   game = createGame(seed);
   gen = generateFloor(seed, stats.floor);
-  hitSet = new Set(); trails = []; energy = 1;
+  hitSet = new Set(); trails = []; energy = 1; bossCleared = false;
   rewindState = createRewind(stats.rewinds);
   mergesLeft = stats.merges;
   draft = null; draftEl.hidden = true; draftEl.innerHTML = '';
@@ -280,6 +285,7 @@ function frame(now: number) {
     };
     drawGame(ctx, gen.floor, sim, gen.rules, hud, {
       cellSize: CELL, time: now, hitTargets: hitSet, trails,
+      boss: gen.boss ?? null, bossHit: bossCleared,
     });
   }
   requestAnimationFrame(frame);
