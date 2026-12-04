@@ -32,7 +32,7 @@ Core logic (beam simulation, floor generation, upgrades, scoring) lives in src/e
 - [x] 2. Implement pure engine core: beam ray-marching with prism refraction (split/bend/rotate), target crystals, scoring, combos; write unit tests for refraction and combo logic
 - [x] 3. Implement floor generator: seeded grid with prisms, targets, floor rules; unit test determinism for a fixed seed
 - [x] 4. Implement roguelike loop: floor progression, upgrade draft (1 of 3 cards), boss floor every 3rd floor, run stats; unit test draft and boss trigger
-- [ ] 5. Implement rewind, merge-light, and light-trail mechanics in engine; unit test each
+- [x] 5. Implement rewind, merge-light, and light-trail mechanics in engine; unit test each
 - [ ] 6. Build Canvas 2D renderer: beam with glow, prisms, targets, HUD (floor, score, combo, energy), floor-rule banner; verify in browser
 - [ ] 7. Add input layer: mouse/touch aim, keyboard (Q/E color, 1/2/3 jump, SHIFT burst, F merge, R rewind, P pause, M mute, L language); verify in browser
 - [ ] 8. Add localStorage persistence: run stats, achievements, best floor; verify across reload

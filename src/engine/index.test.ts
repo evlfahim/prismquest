@@ -182,3 +182,75 @@ describe('roguelike loop', () => {
     expect(s3.longestCombo).toBe(4);
   });
 });
+
+import { createTrail, fadeTrails, trailAt, mergeBeams, createRewind, pushRewind, rewind } from './index';
+
+describe('light trails', () => {
+  it('createTrail captures target color and full strength', () => {
+    const t = createTrail({ x: 3, y: 4, color: 'green', alive: false });
+    expect(t).toEqual({ x: 3, y: 4, color: 'green', strength: 1 });
+  });
+
+  it('fadeTrails reduces strength and drops exhausted trails', () => {
+    const trails = [createTrail({ x: 1, y: 1, color: 'red', alive: false }), createTrail({ x: 2, y: 2, color: 'blue', alive: false })];
+    const faded = fadeTrails(trails, 0.6);
+    expect(faded.length).toBe(2);
+    expect(faded[0].strength).toBeCloseTo(0.4);
+    const gone = fadeTrails(faded, 0.5);
+    expect(gone.length).toBe(0);
+  });
+
+  it('trailAt finds trail in cell', () => {
+    const trails = [createTrail({ x: 5, y: 5, color: 'violet', alive: false })];
+    expect(trailAt(trails, 5, 5)?.color).toBe('violet');
+    expect(trailAt(trails, 0, 0)).toBeUndefined();
+  });
+
+  it('beam accelerates inside a trail cell', () => {
+    const floor = { width: 100, height: 10, source: { x: 0, y: 5 }, prisms: [], targets: [] };
+    const trails = [{ x: 2, y: 5, color: 'red' as const, strength: 1 }];
+    const r1 = simulateBeam(floor, 0, { trails, trailBoost: 4, maxSteps: 1 });
+    const r2 = simulateBeam(floor, 0, { maxSteps: 1 });
+    // trail run should travel further (beam ends further along x)
+    expect(r1.beams[0].x).toBeGreaterThan(r2.beams[0].x);
+  });
+});
+
+describe('merge-light', () => {
+  it('merges multiple beams into one sweeping beam', () => {
+    const beams = [
+      { x: 0, y: 0, dx: 1, dy: 0, color: 'red' as const },
+      { x: 2, y: 2, dx: 0, dy: 1, color: 'red' as const },
+    ];
+    const m = mergeBeams(beams)!;
+    expect(m).not.toBeNull();
+    expect(m.x).toBeCloseTo(1);
+    expect(m.y).toBeCloseTo(1);
+    expect(Math.hypot(m.dx, m.dy)).toBeCloseTo(1);
+  });
+
+  it('returns null for empty beams and copies single beam', () => {
+    expect(mergeBeams([])).toBeNull();
+    const single = { x: 1, y: 1, dx: 1, dy: 0, color: 'blue' as const };
+    expect(mergeBeams([single])).toEqual(single);
+  });
+});
+
+describe('rewind', () => {
+  it('uses a rewind and pops history', () => {
+    let r = createRewind(1);
+    const sim = { segments: [], hits: [], beams: [] };
+    r = pushRewind(r, sim);
+    const { state, result } = rewind(r);
+    expect(result).toBe(sim);
+    expect(state.uses).toBe(0);
+    expect(state.history.length).toBe(0);
+  });
+
+  it('returns null result when no uses remain', () => {
+    let r = createRewind(0);
+    r = pushRewind(r, { segments: [], hits: [], beams: [] });
+    const { result } = rewind(r);
+    expect(result).toBeNull();
+  });
+});

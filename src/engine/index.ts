@@ -61,6 +61,8 @@ export interface SimOptions {
   stepSize?: number;
   combo?: number;
   lastHitColor?: BeamColor | null;
+  trails?: Trail[];
+  trailBoost?: number; // step multiplier while inside a trail cell
 }
 
 const DEG = Math.PI / 180;
@@ -123,7 +125,9 @@ export function simulateBeam(floor: Floor, angleDeg: number, opts: SimOptions = 
       let guard = 0;
       let alive = true;
       while (alive && guard++ < 200) {
-        const nx = px + dx * step, ny = py + dy * step;
+        const inTrail = opts.trails && trailAt(opts.trails, Math.floor(px), Math.floor(py));
+        const effStep = inTrail ? step * (opts.trailBoost ?? 2) : step;
+        const nx = px + dx * effStep, ny = py + dy * effStep;
         const cx = Math.floor(nx), cy = Math.floor(ny);
         // bounds
         if (nx < 0 || ny < 0 || nx >= floor.width || ny >= floor.height) {
@@ -378,4 +382,61 @@ export function advanceFloor(stats: RunStats): RunStats {
 /** Record a combo update and keep longestCombo in sync. */
 export function recordCombo(stats: RunStats, combo: number): RunStats {
   return { ...stats, combo, longestCombo: Math.max(stats.longestCombo, combo) };
+}
+
+// ---------- Light trails, merge-light, rewind ----------
+
+export interface Trail {
+  x: number; // cell coords
+  y: number;
+  color: BeamColor;
+  strength: number; // 0..1 fading
+}
+
+/** A broken target leaves a fading light trail. */
+export function createTrail(t: Target): Trail {
+  return { x: t.x, y: t.y, color: t.color, strength: 1 };
+}
+
+export function trailAt(trails: Trail[], cx: number, cy: number): Trail | undefined {
+  return trails.find(t => t.x === cx && t.y === cy && t.strength > 0);
+}
+
+/** Fade all trails by `amount` (e.g. 0.1 per step). */
+export function fadeTrails(trails: Trail[], amount: number): Trail[] {
+  return trails.map(t => ({ ...t, strength: Math.max(0, t.strength - amount) })).filter(t => t.strength > 0);
+}
+
+/** Merge multiple beams into one sweeping beam (average position, summed direction). */
+export function mergeBeams(beams: Beam[]): Beam | null {
+  if (beams.length === 0) return null;
+  if (beams.length === 1) return { ...beams[0] };
+  let x = 0, y = 0, dx = 0, dy = 0;
+  for (const b of beams) { x += b.x; y += b.y; dx += b.dx; dy += b.dy; }
+  x /= beams.length; y /= beams.length;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-6) return null;
+  return { x, y, dx: dx / len, dy: dy / len, color: beams[0].color };
+}
+
+/** Rewind: freeze and undo the beam path once per floor. */
+export interface RewindState {
+  uses: number; // remaining uses
+  history: SimResult[];
+}
+
+export function createRewind(uses: number): RewindState {
+  return { uses: Math.max(0, uses), history: [] };
+}
+
+export function pushRewind(r: RewindState, result: SimResult): RewindState {
+  return { ...r, history: [...r.history, result] };
+}
+
+/** Use a rewind: pop the last recorded sim and return it. Returns null if no uses. */
+export function rewind(r: RewindState): { state: RewindState; result: SimResult | null } {
+  if (r.uses <= 0 || r.history.length === 0) return { state: r, result: null };
+  const history = [...r.history];
+  const result = history.pop()!;
+  return { state: { uses: r.uses - 1, history }, result };
 }
