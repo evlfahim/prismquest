@@ -44,7 +44,7 @@ let angle = 0;
 let beamColor: BeamColor = 'red';
 const COLOR_ORDER: BeamColor[] = ['red', 'yellow', 'green', 'blue', 'violet'];
 let trails: Trail[] = [];
-let sim: SimResult = simulateBeam(gen.floor, angle, { beamColor });
+let sim: SimResult = simulateBeam(gen.floor, angle, { beamColor, fast: fastRule() });
 let bossCleared = false;
 let hitSet = new Set<number>();
 let energy = 1;
@@ -122,6 +122,8 @@ function resize() {
 resize();
 window.addEventListener('resize', resize);
 
+function fastRule() { return gen.rules.some(r => r.id === 'fast'); }
+
 function aimAt(clientX: number, clientY: number) {
   const rect = canvas.getBoundingClientRect();
   const sx = (gen.floor.source.x + 0.5) * CELL;
@@ -129,7 +131,7 @@ function aimAt(clientX: number, clientY: number) {
   const mx = ((clientX - rect.left) / rect.width) * canvas.width;
   const my = ((clientY - rect.top) / rect.height) * canvas.height;
   angle = (Math.atan2(my - sy, mx - sx) * 180) / Math.PI;
-  sim = simulateBeam(gen.floor, angle, { beamColor, trails });
+  sim = simulateBeam(gen.floor, angle, { beamColor, trails, fast: fastRule() });
 }
 
 function fire() {
@@ -142,7 +144,7 @@ function fire() {
     }
     return;
   }
-  sim = simulateBeam(gen.floor, angle, { beamColor, trails, stepSize: burst ? 0.1 : 0.05 });
+  sim = simulateBeam(gen.floor, angle, { beamColor, trails, stepSize: burst ? 0.1 : 0.05, fast: fastRule() });
   hitSet = new Set(sim.hits.map(h => h.targetIndex));
   const floor = { ...gen.floor, targets: gen.floor.targets.map((tg, i) => (hitSet.has(i) ? { ...tg, alive: false } : tg)) };
   gen = { ...gen, floor };
@@ -209,7 +211,7 @@ function pickDraft(i: number) {
   trails = [];
   energy = 1;
   bossCleared = false;
-  sim = simulateBeam(gen.floor, angle, { beamColor });
+  sim = simulateBeam(gen.floor, angle, { beamColor, fast: fastRule() });
   resize();
 }
 
@@ -219,7 +221,7 @@ function doMerge() {
   const merged = mergeBeams(sim.beams);
   if (!merged) return;
   mergesLeft--;
-  sim = simulateBeam(gen.floor, angle, { beamColor, startBeam: merged, trails });
+  sim = simulateBeam(gen.floor, angle, { beamColor, startBeam: merged, trails, fast: fastRule() });
   hitSet = new Set(sim.hits.map(h => h.targetIndex));
 }
 
@@ -235,7 +237,7 @@ function doRewind() {
 function cycleColor(d: number) {
   const i = COLOR_ORDER.indexOf(beamColor);
   beamColor = COLOR_ORDER[(i + d + COLOR_ORDER.length) % COLOR_ORDER.length];
-  sim = simulateBeam(gen.floor, angle, { beamColor, trails });
+  sim = simulateBeam(gen.floor, angle, { beamColor, trails, fast: fastRule() });
 }
 
 function toggleLang() {
@@ -274,7 +276,7 @@ function jumpToFloor(n: number) {
   rewindState = createRewind(stats.rewinds);
   mergesLeft = stats.merges;
   draft = null; draftEl.hidden = true; draftEl.innerHTML = '';
-  sim = simulateBeam(gen.floor, angle, { beamColor });
+  sim = simulateBeam(gen.floor, angle, { beamColor, fast: fastRule() });
   resize();
 }
 

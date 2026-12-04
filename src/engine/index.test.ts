@@ -302,3 +302,14 @@ describe('energy regeneration', () => {
     expect(energyOnHit(0.98, 0.06)).toBe(1);
   });
 });
+
+describe('fast floor rule', () => {
+  it('boosts step size when fast:true', () => {
+    const floor = { width: 10, height: 10, source: { x: 0, y: 5 }, prisms: [], targets: [] };
+    const slow = simulateBeam(floor, 0, { stepSize: 0.05 });
+    const fast = simulateBeam(floor, 0, { stepSize: 0.05, fast: true });
+    // fast beam travels further per step → fewer segments to cross the grid
+    const len = (r: typeof slow) => r.segments.reduce((a, s) => a + Math.hypot(s.x2 - s.x1, s.y2 - s.y1), 0);
+    expect(len(fast)).toBeGreaterThan(len(slow));
+  });
+});

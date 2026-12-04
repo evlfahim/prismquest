@@ -65,6 +65,7 @@ export interface SimOptions {
   trailBoost?: number; // step multiplier while inside a trail cell
   beamColor?: BeamColor;
   startBeam?: Beam; // optional explicit starting beam (used by merge-light)
+  fast?: boolean; // 'fast' floor rule: boost step size
 }
 
 const DEG = Math.PI / 180;
@@ -102,7 +103,7 @@ export function nextCombo(lastHitColor: BeamColor | null, color: BeamColor, comb
 export function simulateBeam(floor: Floor, angleDeg: number, opts: SimOptions = {}): SimResult {
   const maxSteps = opts.maxSteps ?? 4000;
   const maxBeams = opts.maxBeams ?? 8;
-  const step = opts.stepSize ?? 0.05;
+  const step = (opts.stepSize ?? 0.05) * (opts.fast ? 1.6 : 1);
 
   const segments: Segment[] = [];
   const hits: BeamHit[] = [];
