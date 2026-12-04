@@ -3,7 +3,7 @@ import {
   generateFloor, simulateBeam, applySim, createGame, createRunStats,
   advanceFloor, recordCombo, draftUpgrades, applyUpgrade, isBossFloor,
   createTrail, fadeTrails, mergeBeams, createRewind, pushRewind, rewind,
-  bossBeamHit,
+  bossBeamHit, regenEnergy, energyOnHit,
   type BeamColor, type Trail, type RunStats, type SimResult, type UpgradeCard, type RewindState,
 } from './engine';
 import { drawGame, type HudState, type Particle } from './renderer';
@@ -58,6 +58,7 @@ let draft: UpgradeCard[] | null = null;
 let save: PersistedData = loadSave(typeof localStorage !== 'undefined' ? localStorage : null);
 let lastRecordedCrystals = 0;
 let toastTimer: number | undefined;
+let energyToastCooldown = 0;
 let lastTime = performance.now();
 let particles: Particle[] = [];
 let shake = { x: 0, y: 0 };
@@ -85,6 +86,8 @@ function triggerSlowMo(ms: number) {
 }
 
 function t(key: keyof typeof STRINGS.en): string { return STRINGS[lang][key]; }
+
+function now_ms() { return performance.now(); }
 
 function showToast(msg: string) {
   toastEl.textContent = msg;
@@ -132,7 +135,13 @@ function aimAt(clientX: number, clientY: number) {
 function fire() {
   if (paused || draft) return;
   const cost = burst ? 0.15 : 0.08;
-  if (energy < cost) return;
+  if (energy < cost) {
+    if (now_ms() - energyToastCooldown > 1200) {
+      energyToastCooldown = now_ms();
+      showToast(t('energyEmpty'));
+    }
+    return;
+  }
   sim = simulateBeam(gen.floor, angle, { beamColor, trails, stepSize: burst ? 0.1 : 0.05 });
   hitSet = new Set(sim.hits.map(h => h.targetIndex));
   const floor = { ...gen.floor, targets: gen.floor.targets.map((tg, i) => (hitSet.has(i) ? { ...tg, alive: false } : tg)) };
@@ -144,6 +153,7 @@ function fire() {
     if (gen.boss) spawnBurst(gen.boss.weakX, gen.boss.weakY, beamColor, 26);
   }
   for (const h of sim.hits) {
+    energy = energyOnHit(energy, 0.06);
     const tg = gen.floor.targets[h.targetIndex];
     trails.push(createTrail({ ...tg, alive: false }));
     spawnBurst(tg.x, tg.y, tg.color, 16);
@@ -309,6 +319,7 @@ function frame(now: number) {
   if (!paused) {
     if (slowMoTime > 0) { slowMoTime -= rawDt; if (slowMoTime <= 0) slowMo = 1; }
     const dt = rawDt * slowMo;
+    energy = regenEnergy(energy, dt);
     trails = fadeTrails(trails, dt / 2000);
     // particles
     for (const p of particles) {

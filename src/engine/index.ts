@@ -497,3 +497,16 @@ export function bossBeamHit(boss: Boss, sim: SimResult): boolean {
   }
   return false;
 }
+
+// ---------- Energy regeneration ------
+
+/** Regenerate energy over time (rate per second), capped at 1. */
+export function regenEnergy(energy: number, dtMs: number, ratePerSec = 0.12): number {
+  if (dtMs <= 0) return Math.min(1, energy);
+  return Math.min(1, energy + (dtMs / 1000) * ratePerSec);
+}
+
+/** Bonus energy granted when a crystal is hit. */
+export function energyOnHit(energy: number, amount = 0.06): number {
+  return Math.min(1, energy + amount);
+}

@@ -18,6 +18,7 @@ export interface Strings {
   pauseBtn: string;
   muteBtn: string;
   langBtn: string;
+  energyEmpty: string;
 }
 
 export const STRINGS: Record<Lang, Strings> = {
@@ -38,6 +39,7 @@ export const STRINGS: Record<Lang, Strings> = {
     pauseBtn: 'Pause',
     muteBtn: 'Mute',
     langBtn: '中文',
+    energyEmpty: 'Not enough energy — waiting…',
   },
   zh: {
     hint: '瞄准 · 点击/空格发射 · Q/E 颜色 · 1/2/3 选择 · SHIFT 爆发 · F 合并 · R 回溯 · P 暂停 · M 静音 · L 语言',
@@ -56,6 +58,7 @@ export const STRINGS: Record<Lang, Strings> = {
     pauseBtn: '暂停',
     muteBtn: '静音',
     langBtn: 'EN',
+    energyEmpty: '能量不足 — 等待恢复…',
   },
 };
 

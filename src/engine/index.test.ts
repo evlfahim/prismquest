@@ -288,3 +288,17 @@ describe('boss floors', () => {
     expect(bossBeamHit(boss, sim)).toBe(true);
   });
 });
+
+import { regenEnergy, energyOnHit } from './index';
+
+describe('energy regeneration', () => {
+  it('regenerates over time and caps at 1', () => {
+    expect(regenEnergy(0.5, 1000, 0.12)).toBeCloseTo(0.62);
+    expect(regenEnergy(0.95, 1000, 0.12)).toBe(1);
+    expect(regenEnergy(0.5, 0)).toBe(0.5);
+  });
+  it('grants bonus energy on crystal hit, capped', () => {
+    expect(energyOnHit(0.5, 0.06)).toBeCloseTo(0.56);
+    expect(energyOnHit(0.98, 0.06)).toBe(1);
+  });
+});
