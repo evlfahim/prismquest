@@ -145,6 +145,15 @@ function fire() {
     return;
   }
   sim = simulateBeam(gen.floor, angle, { beamColor, trails, stepSize: burst ? 0.1 : 0.05, fast: fastRule() });
+  const rewindSnapshot = {
+    sim,
+    targets: gen.floor.targets.map(tg => ({ ...tg })),
+    score: game.score,
+    combo: game.combo,
+    lastHitColor: game.lastHitColor,
+    crystals: game.crystals,
+    bossCleared,
+  };
   hitSet = new Set(sim.hits.map(h => h.targetIndex));
   const floor = { ...gen.floor, targets: gen.floor.targets.map((tg, i) => (hitSet.has(i) ? { ...tg, alive: false } : tg)) };
   gen = { ...gen, floor };
@@ -164,7 +173,7 @@ function fire() {
   game = applySim(game, sim, gen.floor);
   stats = { ...stats, score: game.score, crystals: game.crystals, combo: game.combo };
   stats = recordCombo(stats, game.combo);
-  rewindState = pushRewind(rewindState, sim);
+  rewindState = pushRewind(rewindState, rewindSnapshot);
   energy = Math.max(0, energy - cost);
   burst = false;
   const floorCleared = gen.boss ? bossCleared : gen.floor.targets.every(tg => !tg.alive);
@@ -227,11 +236,15 @@ function doMerge() {
 
 function doRewind() {
   if (paused || draft) return;
-  const { state, result } = rewind(rewindState);
-  if (!result) return;
+  const { state, snapshot } = rewind(rewindState);
+  if (!snapshot) return;
   rewindState = state;
-  sim = result;
-  hitSet = new Set(result.hits.map(h => h.targetIndex));
+  sim = snapshot.sim;
+  gen = { ...gen, floor: { ...gen.floor, targets: snapshot.targets.map(tg => ({ ...tg })) } };
+  hitSet = new Set(snapshot.sim.hits.map(h => h.targetIndex));
+  game = { ...game, score: snapshot.score, combo: snapshot.combo, lastHitColor: snapshot.lastHitColor, crystals: snapshot.crystals };
+  stats = { ...stats, score: snapshot.score, crystals: snapshot.crystals, combo: snapshot.combo };
+  bossCleared = snapshot.bossCleared;
 }
 
 function cycleColor(d: number) {

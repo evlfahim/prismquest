@@ -426,25 +426,35 @@ export function mergeBeams(beams: Beam[]): Beam | null {
 }
 
 /** Rewind: freeze and undo the beam path once per floor. */
+export interface RewindSnapshot {
+  sim: SimResult;
+  targets: Target[]; // alive flags before the fire
+  score: number;
+  combo: number;
+  lastHitColor: BeamColor | null;
+  crystals: number;
+  bossCleared: boolean;
+}
+
 export interface RewindState {
   uses: number; // remaining uses
-  history: SimResult[];
+  history: RewindSnapshot[];
 }
 
 export function createRewind(uses: number): RewindState {
   return { uses: Math.max(0, uses), history: [] };
 }
 
-export function pushRewind(r: RewindState, result: SimResult): RewindState {
-  return { ...r, history: [...r.history, result] };
+export function pushRewind(r: RewindState, snapshot: RewindSnapshot): RewindState {
+  return { ...r, history: [...r.history, snapshot] };
 }
 
-/** Use a rewind: pop the last recorded sim and return it. Returns null if no uses. */
-export function rewind(r: RewindState): { state: RewindState; result: SimResult | null } {
-  if (r.uses <= 0 || r.history.length === 0) return { state: r, result: null };
+/** Use a rewind: pop the last recorded snapshot and return it. Returns null if no uses. */
+export function rewind(r: RewindState): { state: RewindState; snapshot: RewindSnapshot | null } {
+  if (r.uses <= 0 || r.history.length === 0) return { state: r, snapshot: null };
   const history = [...r.history];
-  const result = history.pop()!;
-  return { state: { uses: r.uses - 1, history }, result };
+  const snapshot = history.pop()!;
+  return { state: { uses: r.uses - 1, history }, snapshot };
 }
 
 // ---------- Boss floors ----------

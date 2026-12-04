@@ -237,21 +237,38 @@ describe('merge-light', () => {
 });
 
 describe('rewind', () => {
+  const snap = () => ({
+    sim: { segments: [], hits: [], beams: [] },
+    targets: [{ x: 1, y: 1, color: 'red' as const, alive: true }],
+    score: 100, combo: 2, lastHitColor: 'red' as const, crystals: 1, bossCleared: false,
+  });
+
   it('uses a rewind and pops history', () => {
     let r = createRewind(1);
-    const sim = { segments: [], hits: [], beams: [] };
-    r = pushRewind(r, sim);
-    const { state, result } = rewind(r);
-    expect(result).toBe(sim);
+    const s = snap();
+    r = pushRewind(r, s);
+    const { state, snapshot } = rewind(r);
+    expect(snapshot).toBe(s);
     expect(state.uses).toBe(0);
     expect(state.history.length).toBe(0);
   });
 
-  it('returns null result when no uses remain', () => {
+  it('returns null snapshot when no uses remain', () => {
     let r = createRewind(0);
-    r = pushRewind(r, { segments: [], hits: [], beams: [] });
-    const { result } = rewind(r);
-    expect(result).toBeNull();
+    r = pushRewind(r, snap());
+    const { snapshot } = rewind(r);
+    expect(snapshot).toBeNull();
+  });
+
+  it('restores killed target crystals and score/combo state', () => {
+    let r = createRewind(1);
+    const s = snap();
+    r = pushRewind(r, s);
+    const { snapshot } = rewind(r);
+    expect(snapshot!.targets[0].alive).toBe(true);
+    expect(snapshot!.score).toBe(100);
+    expect(snapshot!.combo).toBe(2);
+    expect(snapshot!.crystals).toBe(1);
   });
 });
 
